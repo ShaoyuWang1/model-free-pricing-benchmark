@@ -59,7 +59,8 @@ request:
 Here is the instance data (one row per past customer; columns price_1..price_n, choice):
 <contents of Data/m100n20/inst_01.csv>
 
-Report an optimal price for each product and the resulting optimal value.
+Report an optimal price for each product and the resulting optimal value, ending with one line
+`PRICES=[p_1, ..., p_n]` (a JSON array).
 ```
 
 **Or via an API** (Anthropic Python SDK shown; any provider works the same way):
@@ -72,7 +73,8 @@ prompt = (
     open("text_description.md").read()
     + "\n\nHere is the instance data (CSV):\n\n"
     + open("Data/m100n20/inst_01.csv").read()
-    + "\n\nReport an optimal price for each product and the resulting optimal value."
+    + "\n\nReport an optimal price for each product and the resulting optimal value,"
+      " ending with one line PRICES=[p_1, ..., p_n] (a JSON array)."
 )
 resp = client.messages.create(
     model="claude-sonnet-5",          # or any capable model / provider
