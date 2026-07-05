@@ -18,5 +18,6 @@ likely to behave like any one of the past customers, we average these worst-case
 whole log.
 
 Choose the prices for the products that maximize this average worst-case revenue, and report the
-prices together with the revenue. End your answer with one line `PRICES=[p_1, ..., p_n]` — a JSON
-array giving each product's price in order.
+prices together with the revenue. End your answer with two lines: `PRICES=[p_1, ..., p_n]` — a JSON
+array giving each product's price in order — and `VALUE=<v>`, the resulting average worst-case
+revenue.
