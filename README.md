@@ -4,16 +4,13 @@
 
 A data-driven pricing problem: a firm sets the prices of its products to maximize revenue from a
 future customer, using only a log of past transactions, without fitting or assuming any demand
-model. Each past record gives the prices a customer was offered on the products and the single
-product she bought — which reveals only a partial preference: she valued that product, at its
-price, at least as much as every other product at its price *and* at least as much as buying
-nothing. The firm therefore prices for the worst case consistent with the records, averaged over
-the past customers. The full problem statement (plain text) is in `text_description.md`.
+model. Each past record gives the prices a customer was offered on the products and the product she
+bought — or a no-purchase, if she preferred not to buy at those prices. This reveals only a partial
+preference, so the firm prices for the worst case consistent with the records, averaged over the
+past customers. The full problem statement (plain text) is in `text_description.md`.
 
-In every instance in this benchmark each past customer made a purchase, so `choice` is always a
-product (there are no no-purchase records). The no-purchase option is nonetheless part of the
-model: under a new price vector a customer may prefer to walk away and buy nothing, yielding zero
-revenue, which is exactly the case the firm's worst-case objective guards against.
+(For simplicity, every record in this benchmark's instances is a purchase, so `choice` is always a
+product; the underlying model and original data also allow no-purchase records.)
 
 This is the problem of Chen, Cire, Hu, and Lagzi, *Model-Free Assortment Pricing with Transaction
 Data* (Management Science 2023; see **Reference** below); the reference solver reproduces the
