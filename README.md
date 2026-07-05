@@ -5,9 +5,15 @@
 A data-driven pricing problem: a firm sets the prices of its products to maximize revenue from a
 future customer, using only a log of past transactions, without fitting or assuming any demand
 model. Each past record gives the prices a customer was offered on the products and the single
-product she bought; this reveals only a partial preference, so the firm prices for the worst case
-consistent with the records, averaged over the past customers. The full problem statement (plain
-text) is in `text_description.md`.
+product she bought — which reveals only a partial preference: she valued that product, at its
+price, at least as much as every other product at its price *and* at least as much as buying
+nothing. The firm therefore prices for the worst case consistent with the records, averaged over
+the past customers. The full problem statement (plain text) is in `text_description.md`.
+
+In every instance in this benchmark each past customer made a purchase, so `choice` is always a
+product (there are no no-purchase records). The no-purchase option is nonetheless part of the
+model: under a new price vector a customer may prefer to walk away and buy nothing, yielding zero
+revenue, which is exactly the case the firm's worst-case objective guards against.
 
 This is the problem of Chen, Cire, Hu, and Lagzi, *Model-Free Assortment Pricing with Transaction
 Data* (Management Science 2023; see **Reference** below); the reference solver reproduces the
@@ -39,6 +45,48 @@ Data/m50n20/ …   …   Data/m200n30/ …
 **Data format.** Every row is one past customer, with columns `price_1, …, price_n` (the price each
 product was offered at to her) and `choice` (the index `1..n` of the product she bought). So `m` is
 the number of rows and `n` the number of `price_*` columns.
+
+## Testing an LLM on an instance
+
+The problem statement (`text_description.md`) and the instance data (`Data/.../inst_XX.csv`) are
+stored separately. To evaluate a model on one instance, concatenate them into a single prompt, ask
+for the optimal prices and value, then compare the answer with the `Optimal Value` for that Problem
+ID in `dataset.csv`.
+
+**Copy-paste prompt** — paste the contents of `text_description.md`, then one instance CSV, then the
+request:
+
+```
+<contents of text_description.md>
+
+Here is the instance data (one row per past customer; columns price_1..price_n, choice):
+<contents of Data/m100n20/inst_01.csv>
+
+Report an optimal price for each product and the resulting optimal value.
+```
+
+**Or via an API** (Anthropic Python SDK shown; any provider works the same way):
+
+```python
+import anthropic
+client = anthropic.Anthropic()
+
+prompt = (
+    open("text_description.md").read()
+    + "\n\nHere is the instance data (CSV):\n\n"
+    + open("Data/m100n20/inst_01.csv").read()
+    + "\n\nReport an optimal price for each product and the resulting optimal value."
+)
+resp = client.messages.create(
+    model="claude-sonnet-5",          # or any capable model / provider
+    max_tokens=8000,
+    messages=[{"role": "user", "content": prompt}],
+)
+print(resp.content[0].text)
+```
+
+Then compare the model's reported optimal value with the `Optimal Value` for that instance in
+`dataset.csv`.
 
 ## Data generation
 
