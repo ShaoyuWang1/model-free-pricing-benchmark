@@ -7,7 +7,7 @@ p = (p_1,...,p_n) >= 0 to maximize the average worst-case revenue
         max_p  R(p) = (1/m) sum_i f_i(p),
 
 where transaction i is (P_i, c_i): P_i is the vector of prices product 1..n were
-offered to past customer i, and c_i is the product she bought. f_i(p) is the worst-case
+offered to past customer i, and c_i is the product she bought (or a no-purchase). f_i(p) is the worst-case
 (lowest) revenue a customer of type i yields under the new prices p, over all valuations
 consistent with her observed purchase (incentive compatibility).
 
@@ -24,7 +24,7 @@ Two computations are provided:
      returned by the MILP actually attains the reported value.
 
 Closed form (given prices p):
-    f_i(p) = 0                                        if p_{c_i} >= P_{i,c_i}
+    f_i(p) = 0                                        if c_i is a no-purchase, or p_{c_i} >= P_{i,c_i}
            = min{ p_j : p_j <= p_{c_i} + (P_{i,j} - P_{i,c_i}) }   otherwise
 (the cheapest product whose purchase is still consistent with her record; c_i always
 qualifies, and she walks away for free when her chosen product got at least as expensive).
@@ -32,7 +32,7 @@ qualifies, and she walks away for free when her chosen product got at least as e
 Instance format: one CSV per instance, m rows (one per past customer), columns
     price_1, ..., price_n, choice
 where price_j is the historical price of product j offered to that customer and choice is
-the index (1..n) of the product she bought.
+0 for a no-purchase, or the index (1..n) of the product she bought.
 
 Usage:  python solver_opmip.py <instance.csv>
 """
@@ -53,8 +53,8 @@ def load_instance(path):
         n = len(price_cols)
         for row in reader:
             P_i = [float(row[f"price_{j}"]) for j in range(1, n + 1)]
-            c_i = int(row["choice"]) - 1                 # store 0-based
-            assert 0 <= c_i < n, f"choice must be in 1..n; got {c_i + 1}"
+            c_i = int(row["choice"]) - 1                 # store 0-based; -1 = no-purchase
+            assert -1 <= c_i < n, f"choice must be in 0..n; got {c_i + 1}"
             rows.append((P_i, c_i))
     P = [r[0] for r in rows]
     c = [r[1] for r in rows]
@@ -65,6 +65,8 @@ def load_instance(path):
 # Independent closed-form worst-case revenue evaluator (no MILP)
 # --------------------------------------------------------------------------- #
 def f_i(p, P_i, c_i, tol=1e-7):
+    if c_i < 0:                                           # no-purchase record
+        return 0.0
     if p[c_i] >= P_i[c_i] - tol:                          # no-purchase is worst case
         return 0.0
     thr = p[c_i] - P_i[c_i]
@@ -80,21 +82,24 @@ def worst_case_revenue(p, P, c):
 # Exact MILP (OP-MIP), solved with Gurobi
 # --------------------------------------------------------------------------- #
 def solve_opmip(m, n, P, c, time_limit=None):
-    """Solve (OP-MIP). Returns (prices_list, average_value)."""
+    """Solve (OP-MIP). Returns (prices_list, average_value). No-purchase records (c_i < 0)
+    contribute 0 and enter only through the average's denominator m."""
     import gurobipy as gp
     from gurobipy import GRB
 
-    Pmax = max(P[i][c[i]] for i in range(m))              # P^max = max historical paid price
+    buyers = [i for i in range(m) if c[i] >= 0]
+    Pmax = max(P[i][c[i]] for i in buyers)                # P^max = max historical paid price
     model = gp.Model("OP-MIP")
     model.Params.OutputFlag = 0
+    model.Params.MIPGap = 1e-9                            # prove optimality (benchmark ground truth)
     if time_limit:
         model.Params.TimeLimit = time_limit
 
-    y = model.addVars(m, n, vtype=GRB.BINARY, name="y")
+    y = model.addVars(buyers, n, vtype=GRB.BINARY, name="y")
     p = model.addVars(n, lb=0.0, name="p")
-    l = model.addVars(m, lb=0.0, name="l")                # l_i = worst-case revenue from i
+    l = model.addVars(buyers, lb=0.0, name="l")           # l_i = worst-case revenue from i
 
-    for i in range(m):
+    for i in buyers:
         ci = c[i]
         for j in range(n):
             if j != ci:
@@ -105,7 +110,7 @@ def solve_opmip(m, n, P, c, time_limit=None):
         model.addConstr(l[i] <= P[i][ci] * y[i, ci])
         model.addConstr(l[i] <= p[ci])
 
-    model.setObjective(gp.quicksum(l[i] for i in range(m)), GRB.MAXIMIZE)
+    model.setObjective(gp.quicksum(l[i] for i in buyers), GRB.MAXIMIZE)
     model.optimize()
 
     prices = [p[j].X for j in range(n)]
